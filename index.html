@@ -33,12 +33,15 @@ section h2{margin:0;background:var(--navyBg);color:#fff;font-size:15px;padding:9
 label{display:block;font-size:13px;font-weight:700;color:var(--navy);margin-bottom:4px}
 input,textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 11px;min-height:44px}
 textarea{min-height:84px;resize:vertical}
+/* 아이폰 사파리는 날짜·시간 칸을 자체 크기로 그려 밖으로 밀려남 → 기본 모양을 끄고 다른 칸과 같은 크기로 고정 */
+input[type=date],input[type=datetime-local]{-webkit-appearance:none;appearance:none;display:block;width:100%;max-width:100%;min-width:0;height:46px;margin:0;line-height:24px;text-align:left}
+input::-webkit-date-and-time-value{text-align:left;margin:0;min-height:24px}
 input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--navy);outline-offset:1px}
 .chips{display:flex;flex-wrap:wrap;gap:7px}
 .chip{font:inherit;font-size:15px;min-height:44px;padding:8px 13px;border-radius:22px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 .chip[aria-pressed=true]{background:var(--navyBg);border-color:var(--navyBg);color:#fff}
-.time{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:end}
-.btn{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:8px;border:1.5px solid var(--navyBg);background:var(--card);color:var(--navy);cursor:pointer;white-space:nowrap}
+.time{display:grid;grid-template-columns:minmax(0,1fr) 68px;gap:6px;align-items:stretch}.time .btn{height:46px;margin:0;padding:0}
+.btn{-webkit-appearance:none;appearance:none;margin:0;min-width:max-content;font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:8px;border:1.5px solid var(--navyBg);background:var(--card);color:var(--navy);cursor:pointer;white-space:nowrap}
 .btn.pri{background:var(--navyBg);color:#fff;font-weight:700}
 .dur{font-size:15px;color:var(--mute)}.dur b{color:var(--navy)}
 .part{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,.8fr) minmax(0,1.4fr) auto;gap:6px}
@@ -57,7 +60,7 @@ input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--navy);ou
 .ex img{width:96px;height:72px;object-fit:cover;border-radius:8px;display:block;background:var(--tint)}
 .wide label{flex:1 1 130px}
 #tip{background:var(--tint);border:1px solid var(--line);border-radius:10px;padding:11px 13px;margin-bottom:14px;font-size:14px;display:none;gap:10px;align-items:center;justify-content:space-between}
-#tip.on{display:flex}
+#tip.on{display:flex}#tip span{flex:1 1 0}#tip .btn{flex:none}#tip .btn[hidden]{display:none}
 #pv{display:grid;gap:12px}#pv img{width:100%;height:auto;display:block;background:#fff;border-radius:4px;box-shadow:0 6px 30px rgba(0,0,0,.4)}
 .sig{border:1px solid var(--line);border-radius:8px;background:#fff;position:relative}
 .sig canvas{display:block;width:100%;height:120px;touch-action:none;border-radius:8px}
@@ -89,12 +92,12 @@ input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--navy);ou
 </div>
 
 <section><h2>1. 기본 정보</h2><div class="body">
-  <div class="two"><div><label for="org">기관(서소명)</label><input id="org" placeholder="예: OO소방서"></div>
+  <div class="two"><div><label for="org">기관(서소명)</label><input id="org"></div>
   <div><label for="tel">연락처</label><input id="tel" type="tel" inputmode="tel"></div></div>
   <div class="two"><div><label for="reporter">장애신고자</label><input id="reporter"></div>
   <div><label for="receiver">장애접수자</label><input id="receiver"></div></div>
   <div class="two"><div><label for="equip">장비</label><input id="equip" placeholder="장비명 / 모델"></div>
-  <div><label for="term">단말 ID</label><input id="term" placeholder="예: Term201" autocapitalize="characters"></div></div>
+  <div><label for="term">단말 ID</label><input id="term" placeholder="예: Term201" autocapitalize="words" autocorrect="off" spellcheck="false"></div></div>
   <div><label for="loc">설치 위치</label><input id="loc"></div>
   <div><label>용도</label><div class="chips" data-g="purpose" data-one="1"></div></div>
 </div></section>
@@ -601,7 +604,7 @@ $('#reset').addEventListener('click', () => {
 $('#sample').addEventListener('click', () => {
   const now = new Date(), t = m => localDT(new Date(now.getTime() - m * 60000));
   const S = { org: 'OO소방서', tel: '063-000-0000', reporter: '상황실 홍길동', receiver: '김접수', equip: '방송제어 단말 / NS-T200',
-    term: 'Term201', loc: 'OO소방서 1층 차고', t_recv: t(150), t_arr: t(95), t_done: t(20),
+    term: 'Term201', loc: '1층 차고', t_recv: t(150), t_arr: t(95), t_done: t(20),
     symptom: '출동지령 방송 시 차고 스피커에서 소리가 나지 않음. 다른 센터는 정상.',
     cause: '단말 앰프 출력단 커넥터 접촉 불량', detail: '커넥터 재체결 및 출력 케이블 교체 후 시험 방송 3회 정상 확인. 앰프 출력 레벨 재설정.',
     prevent: '분기 점검 항목에 커넥터 체결 상태 확인 추가', conf_org: 'OO소방서', conf_name: '이확인' };
@@ -629,7 +632,10 @@ if (location.hash === '#sample') $('#sample').hidden = false;
     const go = () => { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href.split('#')[0]); };
     say('카카오톡 안에서는 공유가 막힐 수 있습니다. 기본 브라우저에서 열어 주세요.', '브라우저로 열기', go); go();
   } else {
-    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+      if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => say('새 버전이 준비됐습니다. 쓰던 내용은 그대로 남습니다.', '적용', () => location.reload()));
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
     if (!installed) {
       let ev;
       addEventListener('beforeinstallprompt', e => { e.preventDefault(); ev = e; say('홈 화면에 설치하면 앱처럼 바로 열립니다.', '설치', async () => { tip.classList.remove('on'); ev.prompt(); }); });
