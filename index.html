@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-V9xwKrpOfWGIbbOVDdBxVT1KIoVhGGJEf2qlIFjar/M='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>장애처리 결과보고서 작성</title>
 <meta name="robots" content="noindex,nofollow">
@@ -9,6 +10,7 @@
 <meta name="theme-color" content="#2A485C">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="장애보고서">
+<style id="guard">body{display:none!important}</style>
 <meta name="claude:search" content="휴대폰에서 장애처리 결과보고서를 작성하는 입력 화면입니다. 기본 정보와 처리 시간, 장애 유형과 조치 내용을 체크하고 조치 전후 사진과 서명을 넣으면 A4 한 장짜리 보고서 PDF가 만들어집니다. 만든 PDF는 휴대폰 공유창으로 보내거나 저장할 수 있습니다. 현장 점검표, 작업 완료 보고서 앱과 비슷합니다.">
 <style>
 /* VOICE  차분하고 실무적인 현장 기록지
@@ -144,7 +146,7 @@ input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--navy);ou
   <div><label for="conf_name">확인자 성명</label><input id="conf_name"></div></div>
   <div class="sig"><canvas id="sig_conf" width="900" height="240"></canvas><span>확인자 서명 (손가락으로)</span><button class="btn" type="button" data-clear="sig_conf">지우기</button></div>
 </div></section>
-<p class="note">쓰던 내용·사진·서명은 이 휴대폰에 임시 저장되어, 앱을 닫았다 열어도 남아 있습니다. 조치자 소속·성명은 다음 보고서에도 남습니다. <button class="btn" id="sample" type="button" hidden>예시로 채워 보기</button></p>
+<p class="note">쓰던 내용·사진·서명은 이 휴대폰에 임시 저장되어, 앱을 닫았다 열어도 남아 있습니다. 7일 동안 고치지 않으면 자동으로 지워지니 PDF로 만들어 보관하세요. 조치자 소속·성명은 다음 보고서에도 남습니다. <button class="btn" id="sample" type="button" hidden>예시로 채워 보기</button></p>
 </div>
 
 <div class="bar"><div><button class="btn" id="reset" type="button">새 보고서</button><button class="btn pri" id="make" type="button">PDF 만들기</button></div></div>
@@ -158,6 +160,11 @@ input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--navy);ou
 
 <script>
 {
+if (window.top !== window.self) {
+  document.body.textContent = '보안을 위해 다른 사이트 안에서는 열리지 않습니다. 원래 주소로 열어 주세요.';
+  document.getElementById('guard').remove(); throw new Error('framed');
+}
+document.getElementById('guard').remove();
 const $ = s => document.querySelector(s);
 const LOGO_SRC = $('header img').src;
 const OPTS = {
@@ -167,7 +174,8 @@ const OPTS = {
   result: ['정상 복구', '임시 조치 (추가 조치 필요)', '미복구'],
 };
 const TEXT_IDS = ['docno','wdate','org','tel','reporter','equip','term','loc','t_recv','t_arr','t_done','symptom','cause','detail','tech_org','tech_name','conf_org','conf_name'];
-const KEY = 'newsol-fault-report-v1', TECH_KEY = 'newsol-fault-report-tech-v1';
+const KEY = 'newsol-fault-report-v1', TECH_KEY = 'newsol-fault-report-tech-v1', AT_KEY = 'newsol-fault-report-at-v1';
+const KEEP_DAYS = 7;   // 마지막으로 고친 뒤 이 날수가 지나면 작성 중 내용을 지움
 const sel = { purpose: [], types: [], methods: [], result: [] };
 let parts = [];
 const photos = { before: null, after: null, extra: [] };  // JPEG Blob / {blob, note}
@@ -225,8 +233,20 @@ function showDur() { const d = duration(); $('#dur').textContent = d || '접수�
 document.querySelectorAll('[data-now]').forEach(b => b.addEventListener('click', () => { $('#' + b.dataset.now).value = localDT(new Date()); showDur(); saveDraft(); }));
 
 /* ---------- 임시 저장 ---------- */
+const touch = () => store.set(AT_KEY, Date.now());   // 마지막으로 고친 때
+const isOld = () => { const at = store.get(AT_KEY); return typeof at === 'number' && Date.now() - at > KEEP_DAYS * 864e5; };
+const expired = isOld();
+let purged = false;   // 실제로 지운 내용이 있었는지 (안내용)
+if (expired) {
+  const d = store.get(KEY) || {};
+  purged = Object.entries(d.v || {}).some(([k, x]) => x && !['wdate', 'tech_org', 'tech_name'].includes(k)) || Object.values(d.sel || {}).some(a => a && a.length) || !!(d.parts && d.parts.length);
+  try { localStorage.removeItem(KEY); } catch {}
+}
+{ const at = store.get(AT_KEY); if (expired || typeof at !== 'number' || at > Date.now()) touch(); }   // 기록이 없던 이전 저장본은 오늘부터 셈
+document.addEventListener('visibilitychange', () => { if (!document.hidden && isOld()) location.reload(); });   // 켜 둔 채 7일이 지난 경우
 let saveT;
 function saveDraft() {
+  touch();
   clearTimeout(saveT);
   saveT = setTimeout(() => {
     const v = {}; TEXT_IDS.forEach(id => v[id] = $('#' + id).value);
@@ -251,11 +271,18 @@ async function idbGet(k) { const d = await idb; if (!d) return null; return new 
 async function idbSet(k, v) { const d = await idb; if (d) try { d.transaction('kv', 'readwrite').objectStore('kv').put(v, k); } catch {} }
 let mediaT;
 function saveMedia() {
+  touch();
   clearTimeout(mediaT);
   mediaT = setTimeout(async () => { await mediaReady; idbSet('media', { before: photos.before, after: photos.after, extra: photos.extra.map(({ blob, note }) => ({ blob, note })),
     sigs: Object.fromEntries(Object.entries(sigs).map(([k, s]) => [k, s.has ? s.c.toDataURL('image/png') : null])) }); }, 150);
 }
-const mediaReady = Promise.race([idbGet('media'), new Promise(r => setTimeout(() => r(null), 3000))]);
+async function openMedia() {
+  const m = await idbGet('media'); if (!expired) return m;
+  if (m && (m.before || m.after || (m.extra || []).length || Object.values(m.sigs || {}).some(Boolean))) purged = true;
+  const d = await idb; if (d) try { d.transaction('kv', 'readwrite').objectStore('kv').delete('media'); } catch {}
+  return null;
+}
+const mediaReady = Promise.race([openMedia(), new Promise(r => setTimeout(() => r(null), 3000))]);
 
 /* ---------- 사진 ---------- */
 function decode(blobOrUrl) {
@@ -609,6 +636,7 @@ $('#sample').addEventListener('click', () => {
 /* ---------- 시작 ---------- */
 loadDraft(); drawChips(); drawParts(); showDur();
 mediaReady.then(async m => {
+  if (purged) toast(`${KEEP_DAYS}일 동안 고치지 않은 작성 중 보고서를 지웠습니다.`, 6000);
   if (!m) return;
   photos.before = photos.before || m.before || null; photos.after = photos.after || m.after || null;
   photos.extra = [...(m.extra || []), ...photos.extra]; drawSlot('before'); drawSlot('after'); drawExtras();
