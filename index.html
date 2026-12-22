@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-V9xwKrpOfWGIbbOVDdBxVT1KIoVhGGJEf2qlIFjar/M='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ELlA5RKeEKEPkPuYsf760tvY7joDP93Ap04I5knQiNk='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>장애처리 결과보고서 작성</title>
 <meta name="robots" content="noindex,nofollow">
@@ -76,7 +76,7 @@ input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--navy);ou
 #sheet.on{display:block}
 #sheet .in{max-width:720px;margin:0 auto}
 #sheet .acts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;position:sticky;top:0;padding-bottom:10px}
-#sheet .acts .btn{background:var(--card)}#sheet .acts .pri{background:var(--navyBg);color:#fff}
+#sheet .acts .btn{background:var(--card)}#sheet #orig{grid-column:1/-1}#sheet .acts .pri{background:var(--navyBg);color:#fff}
 #msg{color:#fff;font-size:14px;margin:0 0 10px;min-height:20px}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1F2A33;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;max-width:92vw;opacity:0;transition:opacity .2s;z-index:10;pointer-events:none}
 #toast.on{opacity:1}
@@ -135,7 +135,7 @@ input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--navy);ou
   </div>
   <div><label>추가 사진 <span id="exn"></span></label><div id="extras" style="display:grid;gap:8px"></div>
     <div class="pick wide" id="exAdd" style="margin-top:8px"><label class="btn">사진첩에서 여러 장<input type="file" accept="image/*" multiple aria-label="추가 사진 여러 장 선택"></label><label class="btn">촬영해서 추가<input type="file" accept="image/*" capture="environment" aria-label="추가 사진 촬영"></label></div></div>
-  <div class="note">추가 사진은 PDF 둘째 쪽부터 한 쪽에 6장씩 들어갑니다. 사진은 이 휴대폰 안에서만 처리되고 서버로 올라가지 않습니다.</div>
+  <div class="note">추가 사진은 PDF 둘째 쪽부터 한 쪽에 6장씩 들어갑니다. 사진은 이 휴대폰 안에서만 처리되고 서버로 올라가지 않습니다. 원본은 PDF를 만든 뒤 "원본 사진 보내기"로 따로 보낼 수 있고, "새 보고서"를 누르면 함께 지워집니다.</div>
 </div></section>
 
 <section><h2>서명</h2><div class="body">
@@ -152,7 +152,7 @@ input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--navy);ou
 <div class="bar"><div><button class="btn" id="reset" type="button">새 보고서</button><button class="btn pri" id="make" type="button">PDF 만들기</button></div></div>
 
 <div id="sheet" role="dialog" aria-modal="true" aria-label="PDF 미리보기"><div class="in">
-  <div class="acts"><button class="btn pri" id="share" type="button">공유하기</button><button class="btn" id="save" type="button">저장하기</button><button class="btn" id="close" type="button">닫기</button></div>
+  <div class="acts"><button class="btn pri" id="share" type="button">공유하기</button><button class="btn" id="save" type="button">저장하기</button><button class="btn" id="close" type="button">닫기</button><button class="btn" id="orig" type="button" hidden></button></div>
   <p id="msg"></p>
   <div id="pv"></div>
 </div></div>
@@ -273,15 +273,28 @@ let mediaT;
 function saveMedia() {
   touch();
   clearTimeout(mediaT);
-  mediaT = setTimeout(async () => { await mediaReady; idbSet('media', { before: photos.before, after: photos.after, extra: photos.extra.map(({ blob, note }) => ({ blob, note })),
+  mediaT = setTimeout(async () => { await mediaReady; idbSet('media', { before: photos.before, after: photos.after, extra: photos.extra.map(({ blob, note, oid }) => ({ blob, note, oid })), oids: { ...oids },
     sigs: Object.fromEntries(Object.entries(sigs).map(([k, s]) => [k, s.has ? s.c.toDataURL('image/png') : null])) }); }, 150);
 }
 async function openMedia() {
-  const m = await idbGet('media'); if (!expired) return m;
+  const m = await idbGet('media');
+  if (!expired) { if (m) sweepOrigs(new Set([m.oids?.before, m.oids?.after, ...(m.extra || []).map(p => p.oid)].filter(Boolean).map(i => 'o:' + i))); return m; }
   if (m && (m.before || m.after || (m.extra || []).length || Object.values(m.sigs || {}).some(Boolean))) purged = true;
   const d = await idb; if (d) try { d.transaction('kv', 'readwrite').objectStore('kv').delete('media'); } catch {}
+  await dropAllOrigs();
   return null;
 }
+/* 원본 사진: 고른 파일을 손대지 않고 그대로 보관 (키 'o:번호'), PDF 에는 줄인 사본만 사용 */
+const origMem = new Map(), origMine = new Set(), oids = { before: null, after: null };   // origMem: 저장 공간이 모자랄 때 대신 쥐고 있는 파일
+async function idbEdit(fn) { const d = await idb; if (!d) return false; return new Promise(res => { try { const t = d.transaction('kv', 'readwrite'); t.oncomplete = () => res(true); t.onerror = t.onabort = () => res(false); fn(t.objectStore('kv')); } catch { res(false); } }); }
+async function saveOrig(f) {
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); origMine.add('o:' + id);
+  if (!await idbEdit(s => s.put(f, 'o:' + id))) origMem.set(id, f);
+  return id;
+}
+const dropOrig = id => { if (id) { origMem.delete(id); idbEdit(s => s.delete('o:' + id)); } };
+const dropAllOrigs = () => { origMem.clear(); oids.before = oids.after = null; return idbEdit(s => s.delete(IDBKeyRange.bound('o:', 'o:\uffff'))); };
+const sweepOrigs = keep => idbEdit(s => { const q = s.getAllKeys(IDBKeyRange.bound('o:', 'o:\uffff')); q.onsuccess = () => q.result.forEach(k => { if (!keep.has(k) && !origMine.has(k)) s.delete(k); }); });   // 쓰이지 않는 원본 정리
 const mediaReady = Promise.race([openMedia(), new Promise(r => setTimeout(() => r(null), 3000))]);
 
 /* ---------- 사진 ---------- */
@@ -314,7 +327,7 @@ function drawExtras() {
     const n = document.createElement('input'); n.placeholder = `사진 ${i + 1} 설명 (선택)`; n.value = p.note || ''; n.setAttribute('aria-label', `사진 ${i + 1} 설명`);
     n.addEventListener('input', () => { p.note = n.value; saveMedia(); });
     const x = document.createElement('button'); x.type = 'button'; x.className = 'btn x'; x.textContent = '✕'; x.setAttribute('aria-label', `추가 사진 ${i + 1} 지우기`);
-    x.addEventListener('click', () => { photos.extra = photos.extra.filter(q => q !== p); drawExtras(); saveMedia(); });
+    x.addEventListener('click', () => { photos.extra = photos.extra.filter(q => q !== p); dropOrig(p.oid); drawExtras(); saveMedia(); });
     d.append(img, n, x); return d;
   }));
   $('#exn').textContent = photos.extra.length ? `(${photos.extra.length}/${MAX_EXTRA}장)` : '';
@@ -324,17 +337,17 @@ function drawExtras() {
   const box = $('#ph_' + k);
   box.querySelectorAll('input').forEach(inp => inp.addEventListener('change', async () => {
     const f = inp.files && inp.files[0]; if (!f) return;
-    try { const b = await shrink(f); await mediaReady; photos[k] = b; drawSlot(k); saveMedia(); } catch { toast('사진을 읽지 못했습니다. 다른 사진으로 해 주세요.'); }
+    try { const b = await shrink(f); await mediaReady; const id = await saveOrig(f); dropOrig(oids[k]); oids[k] = id; photos[k] = b; drawSlot(k); saveMedia(); } catch { toast('사진을 읽지 못했습니다. 다른 사진으로 해 주세요.'); }
     inp.value = '';
   }));
-  box.querySelector('.del').addEventListener('click', () => { photos[k] = null; drawSlot(k); saveMedia(); });
+  box.querySelector('.del').addEventListener('click', () => { photos[k] = null; dropOrig(oids[k]); oids[k] = null; drawSlot(k); saveMedia(); });
 });
 $('#exAdd').querySelectorAll('input').forEach(inp => inp.addEventListener('change', async () => {
   const files = [...(inp.files || [])]; if (!files.length) return;
   await mediaReady;
   const room = MAX_EXTRA - photos.extra.length; let bad = 0;
   if (files.length > 1) toast('사진을 넣는 중입니다…', 20000);
-  for (const f of files.slice(0, room)) { try { photos.extra.push({ blob: await shrink(f), note: '' }); drawExtras(); } catch { bad++; } }
+  for (const f of files.slice(0, room)) { try { const blob = await shrink(f); photos.extra.push({ blob, note: '', oid: await saveOrig(f) }); drawExtras(); } catch { bad++; } }
   inp.value = ''; saveMedia();
   if (files.length > room) toast(`추가 사진은 ${MAX_EXTRA}장까지입니다. 앞의 ${room}장만 넣었습니다.`);
   else if (bad) toast(`${bad}장은 읽지 못해 빠졌습니다.`);
@@ -581,6 +594,7 @@ $('#make').addEventListener('click', async () => {
     $('#pv').querySelectorAll('img').forEach(i => URL.revokeObjectURL(i.src));
     $('#pv').replaceChildren(...pages.map((p, i) => { const m = document.createElement('img'); m.alt = `보고서 ${i + 1}쪽`; m.src = URL.createObjectURL(p.blob); return m; }));
     $('#msg').textContent = `${name} · ${pages.length}쪽 · ${pdf.size > 1048576 ? (pdf.size / 1048576).toFixed(1) + 'MB' : (pdf.size / 1024).toFixed(0) + 'KB'}`;
+    await readyOrigs(safe(v.org || '기관미기재'), safe(no));
     $('#sheet').classList.add('on'); $('#sheet').scrollTop = 0;
   } catch (e) { toast('PDF를 만들지 못했습니다: ' + (e && e.message || e)); }
   b.disabled = false; b.textContent = 'PDF 만들기';
@@ -605,17 +619,55 @@ $('#share').addEventListener('click', async () => {
   toast(ok ? '이 화면에서는 공유창을 열 수 없어 PDF로 저장했습니다. 저장된 파일을 카카오톡·문자로 보내 주세요.' : '공유와 저장이 모두 막혀 있습니다. 다른 브라우저에서 열어 주세요.', 5200);
 });
 $('#save').addEventListener('click', async () => { toast(await savePdf() ? 'PDF를 저장했습니다.' : '저장이 막혀 있습니다. 다른 브라우저에서 열어 주세요.'); });
+/* ---------- 원본 사진 보내기 ---------- */
+const MAX_FILES = 10, MAX_BYTES = 45 * 1048576;   // 크롬 공유 한도(10개·50MB) 안쪽으로 나눔
+const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/heic': 'heic', 'image/heif': 'heif' };
+let origs = null;   // { sets: [[File…]…], at: 다음에 보낼 묶음, n, lost }
+const mb = n => (n / 1048576).toFixed(1) + 'MB';
+async function readyOrigs(org, no) {
+  const list = [['조치전', photos.before, oids.before], ['조치후', photos.after, oids.after], ...photos.extra.map((p, i) => ['추가' + (i + 1), p.blob, p.oid])].filter(x => x[1]);
+  const sets = []; let n = 0, lost = 0, size = 0;
+  for (const [name, , id] of list) {
+    const f = id && (origMem.get(id) || await idbGet('o:' + id));
+    if (!f) { lost++; continue; }
+    const file = new File([f], `${org}_${no}_${pad(++n)}_${name}.${EXT[f.type] || 'jpg'}`, { type: f.type || 'image/jpeg' });
+    if (!sets.length || sets.at(-1).length >= MAX_FILES || size + file.size > MAX_BYTES) { sets.push([]); size = 0; }
+    sets.at(-1).push(file); size += file.size;
+  }
+  origs = { sets, at: 0, n, lost }; drawOrig();
+}
+function drawOrig() {
+  const b = $('#orig'); b.hidden = !origs || !origs.n; if (b.hidden) return;
+  const s = origs.sets[origs.at], sz = mb(s.reduce((a, f) => a + f.size, 0));
+  b.textContent = origs.sets.length > 1 ? `원본 사진 보내기 ${origs.at + 1}/${origs.sets.length}번째 묶음 (${s.length}장 · ${sz})` : `원본 사진 보내기 (${s.length}장 · ${sz})`;
+}
+$('#orig').addEventListener('click', async () => {
+  if (!origs || !origs.n) return;
+  const o = origs, files = o.sets[o.at]; let saved = false;
+  try {
+    if (!(navigator.canShare && navigator.canShare({ files }))) throw 0;
+    await navigator.share({ files });
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    if (e && e.name === 'InvalidStateError') { toast('앞의 공유가 아직 끝나지 않았습니다. 잠시 뒤 다시 눌러 주세요.'); return; }
+    for (const f of files) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); await new Promise(r => setTimeout(r, 350)); }
+    saved = true;
+  }
+  o.at = (o.at + 1) % o.sets.length; drawOrig();
+  const lost = o.lost ? ` 원본이 보관되지 않은 ${o.lost}장은 빠졌습니다.` : '';
+  toast((saved ? '공유창을 열 수 없어 원본을 파일로 저장했습니다.' : o.at ? '다음 묶음도 이어서 눌러 주세요.' : '원본 사진을 공유창으로 모두 넘겼습니다.') + (o.at ? '' : lost), 5200);
+});
 $('#close').addEventListener('click', () => $('#sheet').classList.remove('on'));
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#sheet').classList.remove('on'); });
 
 /* ---------- 새 보고서 · 예시 ---------- */
 let resetArmed = 0;
 $('#reset').addEventListener('click', () => {
-  if (Date.now() - resetArmed > 3000) { resetArmed = Date.now(); toast('한 번 더 누르면 입력 내용이 모두 지워집니다 (조치자 소속·성명은 남음).'); return; }
+  if (Date.now() - resetArmed > 3000) { resetArmed = Date.now(); toast('한 번 더 누르면 입력 내용과 보관된 원본 사진이 모두 지워집니다 (조치자 소속·성명은 남음).'); return; }
   resetArmed = 0;
   TEXT_IDS.filter(id => !['tech_org', 'tech_name'].includes(id)).forEach(id => $('#' + id).value = '');
   Object.keys(sel).forEach(gk => sel[gk] = []); parts = [];
-  photos.before = photos.after = null; photos.extra = []; drawSlot('before'); drawSlot('after'); drawExtras(); current = null;
+  photos.before = photos.after = null; photos.extra = []; dropAllOrigs(); origs = null; drawSlot('before'); drawSlot('after'); drawExtras(); current = null;
   document.querySelectorAll('[data-clear]').forEach(b => b.click());
   $('#wdate').value = localDate(new Date());
   drawChips(); drawParts(); showDur(); saveDraft(); window.scrollTo(0, 0); toast('새 보고서를 시작합니다.');
@@ -639,6 +691,7 @@ mediaReady.then(async m => {
   if (purged) toast(`${KEEP_DAYS}일 동안 고치지 않은 작성 중 보고서를 지웠습니다.`, 6000);
   if (!m) return;
   photos.before = photos.before || m.before || null; photos.after = photos.after || m.after || null;
+  for (const k of ['before', 'after']) if (!oids[k] && photos[k] === m[k]) oids[k] = m.oids?.[k] || null;
   photos.extra = [...(m.extra || []), ...photos.extra]; drawSlot('before'); drawSlot('after'); drawExtras();
   for (const [k, u] of Object.entries(m.sigs || {})) if (u && sigs[k] && !sigs[k].has) { try { sigs[k].c.getContext('2d').drawImage(await decode(u), 0, 0); sigs[k].has = true; sigs[k].c.nextElementSibling.style.display = 'none'; } catch {} }
 });
