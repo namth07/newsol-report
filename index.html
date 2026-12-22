@@ -92,7 +92,7 @@ input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--navy);ou
 </div>
 
 <section><h2>1. 기본 정보</h2><div class="body">
-  <div class="two"><div><label for="org">기관(서소명)</label><input id="org"></div>
+  <div class="two"><div><label for="org">기관</label><input id="org"></div>
   <div><label for="tel">연락처</label><input id="tel" type="tel" inputmode="tel"></div></div>
   <div class="two"><div><label for="reporter">장애신고자</label><input id="reporter"></div>
   <div><label for="loc">설치 위치</label><input id="loc"></div></div>
@@ -466,7 +466,7 @@ async function render(v, imgBefore, imgAfter, total) {
   y += 19 + 2.5;
   // 1. 기본 정보
   y = bar(y, '1. 기본 정보');
-  const c4 = [25, 64, 25, 64], rows1 = [['기관(서소명)', v.org, '연락처', v.tel], ['장애신고자', v.reporter, '설치 위치', v.loc],
+  const c4 = [25, 64, 25, 64], rows1 = [['기관', v.org, '연락처', v.tel], ['장애신고자', v.reporter, '설치 위치', v.loc],
     ['장  비', v.equip, '단말 ID', v.term]];
   rows1.forEach(r => { let x = X0; th(x, y, c4[0], 7, r[0]); x += c4[0]; td(x, y, c4[1], 7, r[1]); x += c4[1]; th(x, y, c4[2], 7, r[2]); x += c4[2]; td(x, y, c4[3], 7, r[3]); y += 7; });
   th(X0, y, 25, 7, '용  도'); checks(X0 + 25, y, 153, 7, OPTS.purpose, sel.purpose); y += 7 + 2.5;
