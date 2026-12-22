@@ -136,10 +136,6 @@ input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--navy);ou
   <div class="note">추가 사진은 PDF 둘째 쪽부터 한 쪽에 6장씩 들어갑니다. 사진은 이 휴대폰 안에서만 처리되고 서버로 올라가지 않습니다.</div>
 </div></section>
 
-<section><h2>6. 재발 방지 대책</h2><div class="body">
-  <textarea id="prevent" aria-label="재발 방지 대책"></textarea>
-</div></section>
-
 <section><h2>서명</h2><div class="body">
   <div class="two"><div><label for="tech_org">조치자 소속</label><input id="tech_org"></div>
   <div><label for="tech_name">조치자 성명</label><input id="tech_name"></div></div>
@@ -170,7 +166,7 @@ const OPTS = {
   methods: ['원격 조치', '현장 출동', '부품 교체', '설정 변경'],
   result: ['정상 복구', '임시 조치 (추가 조치 필요)', '미복구'],
 };
-const TEXT_IDS = ['docno','wdate','org','tel','reporter','equip','term','loc','t_recv','t_arr','t_done','symptom','cause','detail','prevent','tech_org','tech_name','conf_org','conf_name'];
+const TEXT_IDS = ['docno','wdate','org','tel','reporter','equip','term','loc','t_recv','t_arr','t_done','symptom','cause','detail','tech_org','tech_name','conf_org','conf_name'];
 const KEY = 'newsol-fault-report-v1', TECH_KEY = 'newsol-fault-report-tech-v1';
 const sel = { purpose: [], types: [], methods: [], result: [] };
 let parts = [];
@@ -343,7 +339,7 @@ function trimSig(c) {   // 서명 둘레 빈 곳을 잘라 크게 넣기
 const DPI = 200, MMP = DPI / 25.4, PW = Math.round(210 * MMP), PH = Math.round(297 * MMP);
 const C = { navy: '#2A485C', tint: '#E9EEF2', line: '#9FB0BC', ink: '#1F2A33', mute: '#6B7B87', hint: '#A7B3BC' };
 const FONT = "'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR','Noto Sans CJK KR',sans-serif";
-const X0 = 16, W = 178, PHH = 38;
+const X0 = 16, W = 178, PHH = 62;
 let g;
 const P = v => v * MMP;
 const setFont = (pt, bold) => { g.font = `${bold ? '700 ' : ''}${pt * DPI / 72}px ${FONT}`; };
@@ -501,9 +497,6 @@ async function render(v, imgBefore, imgAfter, total) {
   // 5. 현장 사진
   y = bar(y, '5. 현장 사진' + (photos.extra.length ? `  (추가 사진 ${photos.extra.length}장은 붙임)` : ''));
   photoBox(X0, y, 87, PHH, imgBefore, '조치 전'); photoBox(X0 + 91, y, 87, PHH, imgAfter, '조치 후'); y += PHH + 2.5;
-  // 6. 재발 방지 대책
-  y = bar(y, '6. 재발 방지 대책');
-  td(X0, y, W, 15, v.prevent, { top: true }); y += 15 + 2.5;
   // 서명
   const sx = [16, 12, 58, 6, 16, 12, 58];
   const sgn = (x0, who, org, name, sig) => {
@@ -606,7 +599,7 @@ $('#sample').addEventListener('click', () => {
     term: 'Term201', loc: '1층 차고', t_recv: t(150), t_arr: t(95), t_done: t(20),
     symptom: '출동지령 방송 시 차고 스피커에서 소리가 나지 않음. 다른 센터는 정상.',
     cause: '단말 앰프 출력단 커넥터 접촉 불량', detail: '커넥터 재체결 및 출력 케이블 교체 후 시험 방송 3회 정상 확인. 앰프 출력 레벨 재설정.',
-    prevent: '분기 점검 항목에 커넥터 체결 상태 확인 추가', conf_org: 'OO소방서', conf_name: '이확인' };
+    conf_org: 'OO소방서', conf_name: '이확인' };
   Object.entries(S).forEach(([k, val]) => $('#' + k).value = val);
   sel.purpose = ['출동지령']; sel.types = ['무음·음질 불량']; sel.methods = ['현장 출동', '부품 교체']; sel.result = ['정상 복구'];
   parts = [{ name: '스피커 출력 케이블', qty: '1', note: '3m' }];
