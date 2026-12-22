@@ -95,10 +95,9 @@ input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--navy);ou
   <div class="two"><div><label for="org">기관(서소명)</label><input id="org"></div>
   <div><label for="tel">연락처</label><input id="tel" type="tel" inputmode="tel"></div></div>
   <div class="two"><div><label for="reporter">장애신고자</label><input id="reporter"></div>
-  <div><label for="receiver">장애접수자</label><input id="receiver"></div></div>
+  <div><label for="loc">설치 위치</label><input id="loc"></div></div>
   <div class="two"><div><label for="equip">장비</label><input id="equip" placeholder="장비명 / 모델"></div>
   <div><label for="term">단말 ID</label><input id="term" placeholder="예: Term201" autocapitalize="words" autocorrect="off" spellcheck="false"></div></div>
-  <div><label for="loc">설치 위치</label><input id="loc"></div>
   <div><label>용도</label><div class="chips" data-g="purpose" data-one="1"></div></div>
 </div></section>
 
@@ -171,7 +170,7 @@ const OPTS = {
   methods: ['원격 조치', '현장 출동', '부품 교체', '설정 변경'],
   result: ['정상 복구', '임시 조치 (추가 조치 필요)', '미복구'],
 };
-const TEXT_IDS = ['docno','wdate','org','tel','reporter','receiver','equip','term','loc','t_recv','t_arr','t_done','symptom','cause','detail','prevent','tech_org','tech_name','conf_org','conf_name'];
+const TEXT_IDS = ['docno','wdate','org','tel','reporter','equip','term','loc','t_recv','t_arr','t_done','symptom','cause','detail','prevent','tech_org','tech_name','conf_org','conf_name'];
 const KEY = 'newsol-fault-report-v1', TECH_KEY = 'newsol-fault-report-tech-v1';
 const sel = { purpose: [], types: [], methods: [], result: [] };
 let parts = [];
@@ -471,10 +470,10 @@ async function render(v, imgBefore, imgAfter, total) {
   y += 19 + 2.5;
   // 1. 기본 정보
   y = bar(y, '1. 기본 정보');
-  const c4 = [25, 64, 25, 64], rows1 = [['기관(서소명)', v.org, '연락처', v.tel], ['장애신고자', v.reporter, '장애접수자', v.receiver],
+  const c4 = [25, 64, 25, 64], rows1 = [['기관(서소명)', v.org, '연락처', v.tel], ['장애신고자', v.reporter, '설치 위치', v.loc],
     ['장  비', v.equip, '단말 ID', v.term]];
   rows1.forEach(r => { let x = X0; th(x, y, c4[0], 7, r[0]); x += c4[0]; td(x, y, c4[1], 7, r[1]); x += c4[1]; th(x, y, c4[2], 7, r[2]); x += c4[2]; td(x, y, c4[3], 7, r[3]); y += 7; });
-  th(X0, y, 25, 7, '설치 위치'); td(X0 + 25, y, 64, 7, v.loc); th(X0 + 89, y, 25, 7, '용  도'); checks(X0 + 114, y, 64, 7, OPTS.purpose, sel.purpose); y += 7 + 2.5;
+  th(X0, y, 25, 7, '용  도'); checks(X0 + 25, y, 153, 7, OPTS.purpose, sel.purpose); y += 7 + 2.5;
   // 2. 처리 시간
   y = bar(y, '2. 처리 시간  (접수부터 완료까지)');
   const tw = W / 4, tl = [['접수', fmtDT(v.t_recv)], ['현장 도착 / 원격 접속', fmtDT(v.t_arr)], ['조치 완료', fmtDT(v.t_done)], ['소요 시간', duration()]];
@@ -603,7 +602,7 @@ $('#reset').addEventListener('click', () => {
 });
 $('#sample').addEventListener('click', () => {
   const now = new Date(), t = m => localDT(new Date(now.getTime() - m * 60000));
-  const S = { org: 'OO소방서', tel: '063-000-0000', reporter: '상황실 홍길동', receiver: '김접수', equip: '방송제어 단말 / NS-T200',
+  const S = { org: 'OO소방서', tel: '063-000-0000', reporter: '상황실 홍길동', equip: '방송제어 단말 / NS-T200',
     term: 'Term201', loc: '1층 차고', t_recv: t(150), t_arr: t(95), t_done: t(20),
     symptom: '출동지령 방송 시 차고 스피커에서 소리가 나지 않음. 다른 센터는 정상.',
     cause: '단말 앰프 출력단 커넥터 접촉 불량', detail: '커넥터 재체결 및 출력 케이블 교체 후 시험 방송 3회 정상 확인. 앰프 출력 레벨 재설정.',
